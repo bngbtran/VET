@@ -65,6 +65,13 @@ function romanize(english: PhotonFeature | undefined, local: PhotonFeature | und
   return { ...base, properties };
 }
 
+/** Settlements by size; a named POI or street is moderately prominent (it was asked for by name). */
+const importanceOf = (f: PhotonFeature) => {
+  const rank = settlementRank(f);
+  if (rank > 0) return rank / 5;
+  return f.properties.osm_key === 'place' ? 0.1 : 0.35;
+};
+
 function toPlace(f: PhotonFeature): Place | null {
   const p = f.properties;
   const [longitude, latitude] = f.geometry.coordinates;
@@ -81,6 +88,7 @@ function toPlace(f: PhotonFeature): Place | null {
     displayName: [name, ...unique].join(', '),
     latitude,
     longitude,
+    importance: importanceOf(f),
   };
 }
 

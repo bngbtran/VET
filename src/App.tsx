@@ -2,6 +2,7 @@ import { AboutPage } from './components/brand/AboutPage';
 import { BRAND } from './components/brand/brand';
 import { CreatorLink, Wordmark } from './components/brand/Logo';
 import { ExportPanel } from './components/export/ExportPanel';
+import { ImportDialog } from './components/import/ImportDialog';
 import { JourneyPanel } from './components/journey/JourneyPanel';
 import { VideoPanel } from './components/journey/VideoPanel';
 import { PreviewStage } from './components/map/PreviewStage';
@@ -9,6 +10,7 @@ import { PlayerBar } from './components/player/PlayerBar';
 import { ProjectMenu } from './components/projects/ProjectMenu';
 import { useHashRoute } from './hooks/useHashRoute';
 import { usePreparedJourney } from './hooks/usePreparedJourney';
+import { useUi } from './stores/uiStore';
 
 const ABOUT = 've-san-pham';
 
@@ -16,6 +18,7 @@ export function App() {
   const journey = usePreparedJourney();
   const hasRoute = journey.segments.length > 0;
   const [route, navigate] = useHashRoute();
+  const importOpen = useUi((s) => s.importOpen);
 
   return (
     <div className="flex h-full flex-col">
@@ -52,6 +55,7 @@ export function App() {
       </div>
 
       {route === ABOUT && <AboutPage onClose={() => navigate('')} />}
+      {importOpen && <ImportDialog />}
     </div>
   );
 }

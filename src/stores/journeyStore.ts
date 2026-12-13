@@ -44,6 +44,12 @@ function transportsFor(journey: Journey): TransportMode[] {
 
 const inflight = new Map<string, AbortController>();
 
+/**
+ * Routing requests in flight at once. Journeys have no stop limit, and the free routing server
+ * turns away bursts, so long journeys are routed a few legs at a time.
+ */
+const MAX_CONCURRENT_ROUTES = 3;
+
 /** Identifies one routing request: a segment can be re-requested with a different transport. */
 export const routeKey = (seg: Pick<JourneySegment, 'id' | 'transport'>) => `${seg.id}:${seg.transport}`;
 
@@ -72,6 +78,7 @@ function requestRoutes() {
     }
   }
   for (const seg of journey.segments) {
+    if (inflight.size >= MAX_CONCURRENT_ROUTES) break;
     const key = routeKey(seg);
     if (seg.route || inflight.has(key)) continue;
     if (journeyStore.get().routeStatus[key]?.state === 'error') continue;
@@ -98,12 +105,15 @@ async function fetchRoute(seg: JourneySegment) {
     if (isAbortError(err) && ctrl.signal.aborted) return;
     setStatus(key, { state: 'error', message: describeError(err) });
   } finally {
-    if (inflight.get(key) === ctrl) inflight.delete(key);
+    if (inflight.get(key) === ctrl) {
+      inflight.delete(key);
+      requestRoutes(); // start the next waiting leg
+    }
   }
 }
 
 /** Fill in clock times the user hasn't set: depart 08:00 (or when the previous leg arrives). */
-function withDefaultTimes(seg: JourneySegment, previous: JourneySegment | undefined): JourneySegment {
+export function withDefaultTimes(seg: JourneySegment, previous: JourneySegment | undefined): JourneySegment {
   const start = seg.startTime ?? previous?.endTime ?? '08:00';
   const startMin = parseClock(start)!;
   const end = seg.endTime ?? formatClock(roundToFive(startMin + (seg.route?.estimatedDuration ?? 0) / 60));

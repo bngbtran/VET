@@ -77,6 +77,25 @@ export async function searchPlaces(
   return mergeResults(lists, limit);
 }
 
+/**
+ * Several candidates from every source, for picking without a person in the loop (Excel import).
+ * Unlike `searchPlaces`, one source's results can't crowd the others out of the list.
+ */
+export async function searchCandidates(query: GeocodeQuery & { perSource?: number }): Promise<Place[]> {
+  const perSource = query.perSource ?? 5;
+  const settled = await Promise.allSettled(PROVIDERS.map((p) => p.search({ ...query, limit: perSource })));
+  if (query.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+  const lists = settled.map((r) => (r.status === 'fulfilled' ? r.value : undefined));
+  if (lists.every((l) => l === undefined)) {
+    const errors = settled.map((r) => (r.status === 'rejected' ? r.reason : null));
+    throw errors.find((e) => e instanceof AppError) ?? errors[0];
+  }
+  // Interleave sources so each one's best answer ranks near the top.
+  const interleaved: (Place[] | undefined)[] = [];
+  for (let i = 0; i < perSource; i++) interleaved.push(lists.flatMap((l) => (l?.[i] ? [l[i]!] : [])));
+  return mergeResults(interleaved, perSource * PROVIDERS.length);
+}
+
 /** One-shot search over all sources (no streaming). */
 export const geocoder: GeocodingProvider = {
   id: 'combined',

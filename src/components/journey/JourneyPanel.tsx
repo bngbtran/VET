@@ -6,11 +6,10 @@ import { formatJourneyDate } from '../../engine/animation/prepare';
 import { DEFAULT_SEGMENT_SECONDS } from '../../engine/animation/timeline';
 import { journeyActions, routeKey, useJourney } from '../../stores/journeyStore';
 import { Section } from '../ui/controls';
-import { CloseIcon, PlusIcon, SpinnerIcon, SwapIcon } from '../ui/icons';
+import { uiActions } from '../../stores/uiStore';
+import { CloseIcon, PlusIcon, SpinnerIcon, SwapIcon, UploadIcon } from '../ui/icons';
 import { LocationSearch } from './LocationSearch';
 import { TransportPicker } from './TransportPicker';
-
-const MAX_STOPS = 8;
 
 function formatDuration(seconds: number): string {
   const m = Math.round(seconds / 60);
@@ -86,15 +85,23 @@ export function JourneyPanel() {
           );
         })}
       </div>
-      {stops.length < MAX_STOPS && (
+      <div className="mt-3 flex items-center justify-between gap-3">
         <button
           type="button"
           onClick={journeyActions.addStop}
-          className="mt-3 flex items-center gap-2 text-[12px] text-muted hover:text-fg"
+          className="flex items-center gap-2 text-[12px] text-muted hover:text-fg"
         >
           <PlusIcon size={13} /> Add stop
         </button>
-      )}
+        <button
+          type="button"
+          onClick={uiActions.openImport}
+          className="flex items-center gap-1.5 text-[12px] text-muted hover:text-fg"
+          data-testid="open-import"
+        >
+          <UploadIcon size={13} /> Import from Excel
+        </button>
+      </div>
 
       <label className="mt-4 flex items-center justify-between gap-3 text-[12px] text-muted">
         When
@@ -123,6 +130,7 @@ function Leg({ gap, transport, segment }: { gap: number; transport: JourneySegme
 
       <div className="mt-2 min-h-[18px] font-mono text-[10.5px] tracking-wide text-muted">
         {!segment && <span className="text-faint">Choose both places</span>}
+        {segment && !segment.route && !status && <span className="text-faint">Waiting to route…</span>}
         {status?.state === 'loading' && (
           <span className="flex items-center gap-1.5">
             <SpinnerIcon size={11} /> Routing…

@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { player } from '../../engine/animation/player';
+import { prepareJourney } from '../../engine/animation/prepare';
+import { buildTimeline } from '../../engine/animation/timeline';
 import { bitrateFor, exportVideo, isExportSupported, type ExportProgress, type ExportResult } from '../../engine/video/exportVideo';
 import type { ContainerFormat } from '../../engine/video/protocol';
-import { usePreparedJourney } from '../../hooks/usePreparedJourney';
 import { useVideoDuration } from '../../hooks/useVideoDuration';
 import { QUALITY_PRESETS } from '../../models/video';
-import { journeyActions, useJourney } from '../../stores/journeyStore';
+import { journeyActions, journeyStore, useJourney } from '../../stores/journeyStore';
+import { uiStore } from '../../stores/uiStore';
 import { AppError, describeError } from '../../utils/errors';
 import { Button, FieldLabel, Section, Segmented } from '../ui/controls';
 import { ExportDialog } from './ExportDialog';
@@ -18,8 +20,6 @@ export type ExportJob =
 
 export function ExportPanel({ disabled }: { disabled: boolean }) {
   const video = useJourney((s) => s.journey.videoSettings);
-  const name = useJourney((s) => s.journey.name);
-  const journey = usePreparedJourney();
   const [format, setFormat] = useState<ContainerFormat>('mp4');
   const [job, setJob] = useState<ExportJob | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -32,13 +32,18 @@ export function ExportPanel({ disabled }: { disabled: boolean }) {
 
   const start = async () => {
     player.pause();
+    // Read the journey at the moment of export: an import may have replaced it this very tick.
+    const { journey: current } = journeyStore.get();
+    const journey = prepareJourney(current);
+    const video = current.videoSettings;
+    const frames = Math.round(buildTimeline(journey, video.duration).duration * video.fps);
     const ctrl = new AbortController();
     abortRef.current = ctrl;
     setJob({ status: 'running', progress: { stage: 'preparing', frame: 0, totalFrames: frames, remaining: null } });
     try {
       const result = await exportVideo(
         journey,
-        { width: video.width, height: video.height, fps: video.fps, format, name },
+        { width: video.width, height: video.height, fps: video.fps, format, name: current.name },
         (progress) => setJob({ status: 'running', progress }),
         ctrl.signal,
       );
@@ -51,6 +56,21 @@ export function ExportPanel({ disabled }: { disabled: boolean }) {
       abortRef.current = null;
     }
   };
+
+  // A confirmed Excel import asks for an export straight away.
+  const startRef = useRef(start);
+  useEffect(() => {
+    startRef.current = start;
+  });
+  useEffect(() => {
+    let seen = uiStore.get().exportRequest;
+    return uiStore.subscribe(() => {
+      const request = uiStore.get().exportRequest;
+      if (request === seen) return;
+      seen = request;
+      if (isExportSupported()) void startRef.current();
+    });
+  }, []);
 
   // Warn before closing the tab mid-export; release the blob when done.
   const running = job?.status === 'running';

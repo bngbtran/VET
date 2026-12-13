@@ -14,7 +14,9 @@ import {
   type ProjectSummary,
 } from '../../stores/projectsDb';
 import { slugify } from '../../engine/video/exportVideo';
+import { download } from '../../utils/download';
 import { describeError } from '../../utils/errors';
+import { uiActions } from '../../stores/uiStore';
 import { ChevronDownIcon } from '../ui/icons';
 
 function relativeTime(ts: number): string {
@@ -25,12 +27,6 @@ function relativeTime(ts: number): string {
   return new Date(ts).toLocaleDateString();
 }
 
-function download(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const a = Object.assign(document.createElement('a'), { href: url, download: filename });
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 
 export function ProjectMenu() {
   const name = useJourney((s) => s.journey.name);
@@ -144,6 +140,14 @@ export function ProjectMenu() {
             </MenuItem>
             <div className="my-1.5 border-t border-line" />
             <MenuItem onClick={() => fileRef.current?.click()}>Import project…</MenuItem>
+            <MenuItem
+              onClick={() => {
+                setOpen(false);
+                uiActions.openImport();
+              }}
+            >
+              Import trips from Excel…
+            </MenuItem>
             <MenuItem onClick={actions.exportJson}>Export project (JSON)</MenuItem>
             <div className="my-1.5 border-t border-line" />
             <div className="px-3 pb-1 pt-1 font-mono text-[10px] tracking-[0.2em] text-faint">OPEN</div>

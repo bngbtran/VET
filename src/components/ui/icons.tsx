@@ -64,7 +64,12 @@ export const DownloadIcon = (p: IconProps) => (
     <path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" />
   </Svg>
 );
-export const ChevronDownIcon = (p: IconProps) => (
+export const UploadIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M12 16V5M7 9.5l5-5 5 5M5 20h14" />
+  </Svg>
+);
+export const ChevronDownIcon =(p: IconProps) => (
   <Svg {...p}>
     <path d="M6 9l6 6 6-6" />
   </Svg>

@@ -11,6 +11,11 @@ export interface Place {
   displayName: string;
   latitude: number;
   longitude: number;
+  /**
+   * Search-time hint, 0–1: how prominent the place is (a city ≈ 1, a hamlet ≈ 0.1). Used to pick
+   * between same-named matches without a person choosing; absent on saved stops.
+   */
+  importance?: number;
 }
 
 export interface Route {
